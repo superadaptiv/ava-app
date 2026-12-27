@@ -1,6 +1,5 @@
 // ======================================================
 // Nachbildung der Grist-API für die lokale Vorschau ohne Grist
-// (seit 1.2.0 mit Logbuch)
 //   widget/index.html?demo       → Beispieldaten
 //   widget/index.html?demo=leer  → leere Grist-Datei (zeigt die Ersteinrichtung)
 // Alles liegt nur im Speicher und ist nach dem Neuladen wieder wie am Anfang.
@@ -76,25 +75,7 @@
     const pr = [];
     for (const [bid, fs] of Object.entries(fac)) P.filter(p => p.id <= 11).forEach((p, i) => { if (fs[i] != null) pr.push({ Angebot: Number(bid), Position: p.id, EP: Math.round(p.Einheitspreis * fs[i] * 100) / 100, Enthalten: false }); });
 
-    // Logbuch: relativ zu heute, damit „diese Woche“ immer etwas zeigt
-    const d0 = new Date(), T0 = Date.UTC(d0.getFullYear(), d0.getMonth(), d0.getDate()) / 1000, D = 86400;
-    const at = (day, hh, mm = 0) => { const x = new Date(d0.getFullYear(), d0.getMonth(), d0.getDate() + day, hh, mm); return Math.floor(x.getTime() / 1000); };
-    table("Logbuch", ["Projekt", "Art", "Titel", "Notiz", "LV", "Faellig", "Erledigt", "Datum", "Von", "Bis", "Dauer", "Timer_Start", "Angelegt"], [
-      { Projekt: 1, Art: "Aufgabe", Titel: "Vergabevorschlag Rohbau an Bauherr", LV: 1, Faellig: T0 - 3 * D, Erledigt: false, Angelegt: at(-6, 9) },
-      { Projekt: 1, Art: "Aufgabe", Titel: "Submission LV 04 vorbereiten", LV: 2, Faellig: T0, Erledigt: false, Dauer: 0.5, Timer_Start: Math.floor(Date.now() / 1000) - 42 * 60, Angelegt: at(-2, 10) },
-      { Projekt: 1, Art: "Aufgabe", Titel: "Rückruf Bauherr wegen Bemusterung", Notiz: "Fliesen Bad OG: Muster 2 oder 3.", Faellig: T0, Erledigt: false, Angelegt: at(-1, 15) },
-      { Projekt: 1, Art: "Aufgabe", Titel: "Statik Terrassentür anfragen", Erledigt: false, Angelegt: at(-1, 16) },
-      { Projekt: 1, Art: "Aufgabe", Titel: "Baustelle Rundgang", Notiz: "Mängel notiert, Fotos im Ordner.", LV: 1, Erledigt: true, Datum: T0, Von: "08:00", Bis: "09:30", Dauer: 1.5, Angelegt: at(-1, 17) },
-      { Projekt: 1, Art: "Notiz", Titel: "Abdichtung Sockel Nordseite prüfen", Notiz: "Bitumenbahn Ecke Nord-West nicht hochgezogen. Mit Bauleiter klären.", Datum: T0, Angelegt: at(0, 7, 55) },
-      { Projekt: 1, Art: "Aufgabe", Titel: "Mengen Kellerwände prüfen", LV: 1, Erledigt: true, Datum: T0 - D, Von: "14:00", Bis: "15:12", Dauer: 1.2, Angelegt: at(-4, 9) },
-      { Projekt: 1, Art: "Zeit", Titel: "LV 04 Vorbemerkungen", LV: 2, Erledigt: true, Datum: T0 - D, Von: "11:05", Bis: "12:05", Dauer: 1, Angelegt: at(-1, 12) },
-      { Projekt: 1, Art: "Zeit", Titel: "Jour fixe Rohbau", Erledigt: true, Datum: T0 - 7 * D, Von: "09:00", Bis: "11:00", Dauer: 2, Angelegt: at(-7, 11) },
-      { Projekt: 1, Art: "Aufgabe", Titel: "Positionen Abdichtung", LV: 1, Erledigt: true, Datum: T0 - 8 * D, Von: "13:00", Bis: "17:00", Dauer: 4, Angelegt: at(-9, 9) },
-      { Projekt: 2, Art: "Aufgabe", Titel: "Bauantrag Unterlagen nachreichen", Faellig: T0 + 3 * D, Erledigt: false, Angelegt: at(-3, 9) },
-      { Projekt: 2, Art: "Aufgabe", Titel: "Brandschutz Stellungnahme nachfordern", Notiz: "Prüfingenieur hat noch nicht geantwortet.", Faellig: T0 - 2 * D, Erledigt: false, Angelegt: at(-5, 9) },
-      { Projekt: 4, Art: "Aufgabe", Titel: "Termin Vermesser bestätigen", Faellig: T0, Erledigt: false, Angelegt: at(-2, 8) },
-      { Projekt: 4, Art: "Aufgabe", Titel: "Angebote Zimmerer einholen", Faellig: T0 + 9 * D, Erledigt: false, Angelegt: at(-1, 8) },
-      { Projekt: 2, Art: "Zeit", Titel: "Telefonate Bauamt", Erledigt: true, Datum: T0, Von: "09:30", Bis: "11:00", Dauer: 1.5, Angelegt: at(0, 11) }]);
+    const d0 = new Date();
     table("Angebotspreise", ["Angebot", "Position", "EP", "Enthalten", "GB"], pr);
     table("Rechnungen", ["LV", "Angebot", "Lfd_Nr", "Art", "Nummer_Firma", "Rechnungsdatum", "Eingang", "Leistung_bis", "Summe_lt_Firma", "Status", "Geprueft_am", "Freigegeben_am", "Freigegeben_Betrag", "Bemerkung"], []);
     table("Rechnungsmengen", ["Rechnung", "Position", "Menge_Firma", "Menge_geprueft", "Grund", "Betrag"], []);
@@ -120,7 +101,6 @@
       const RM = [];
       for (const [rid, list] of Object.entries(Q)) for (const [p, f, g, gr] of list) RM.push({ Rechnung: Number(rid), Position: p, Menge_Firma: f, Menge_geprueft: g, Grund: gr || "" });
       table("Rechnungsmengen", [...store["Rechnungsmengen"].cols], RM);
-      store["Logbuch"].rows.push({ id: store["Logbuch"].rows.length + 1, Projekt: 1, Art: "Aufgabe", Titel: "AR 3 Bau Beispiel prüfen", LV: 1, Faellig: R[2].Eingang + 21 * D, Erledigt: false, Notiz: "Rechnung RE-2026-0412 · 33.057,06 € netto lt. Firma", Angelegt: at(-6, 10) });
     }
   }
 

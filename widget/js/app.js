@@ -1,5 +1,5 @@
 // ======================================================
-// LV-APP · Rahmen: Seitenleiste, Kopfzeile im LV, drei Schritte, Fußleiste, Ereignisse, Start
+// AVA-APP · Rahmen: Seitenleiste, Kopfzeile im LV, vier Schritte, Fußleiste, Ereignisse, Start
 // ======================================================
 "use strict";
 
@@ -9,7 +9,7 @@ function currentScreen() {
   if (schema.missingTables.length || schema.missingCols.length) return "repair";
   if (ui.screen === "lv" && lv()) return ["", "schreiben", "ausschreiben", "vergeben", "abrechnen"][ui.step] || "schreiben";
   if (!project()) return "noproject";
-  return ["log", "start"].includes(ui.screen) ? ui.screen : "log";
+  return "start";
 }
 
 function renderAll() {
@@ -66,7 +66,7 @@ ACT.step = async el => { await flushAll(); ui.step = Number(el.dataset.step); sa
 
 // ---------- Einrichtung ----------
 SCREENS.setup = () => ({ main: `<div class="center-card card">
-  <div class="kick">Logbuch · AVA · Projektdaten</div>
+  <div class="kick">AVA · Ausschreibung, Vergabe, Abrechnung</div>
   <h1>Willkommen</h1>
   <p>Diese Grist-Datei ist noch leer. Ein Klick legt alle Tabellen an, die die App braucht:</p>
   <p class="muted small">${SCHEMA.map(d => esc(d.table)).join(" · ")}</p>
@@ -82,7 +82,7 @@ ACT.setup = async () => {
   await setupSchema();
   if (demo) await createDemo();
   toast(demo ? "Fertig. Ein Beispielprojekt ist angelegt." : "Fertig. Jetzt das erste Projekt anlegen.");
-  ui.screen = "log"; saveUi();
+  ui.screen = "start"; saveUi();
   renderAll();
   if (!demo && !db.projekte.length) ACT.newProject();
 };
@@ -110,17 +110,7 @@ async function createDemo() {
     P(t2, "02.0030", 3, "Bodenplatte", "Bodenplatte C25/30, Dicke 20 cm, inkl. Randschalung.", 65.175, "=Grundfläche", "m2", 120)
   ];
   const cols = Object.keys(list[0]);
-  await apply([["BulkAddRecord", T.pos, list.map(() => null), Object.fromEntries(cols.map(c => [c, list.map(x => x[c])]))]], { refresh: false });
-  // Logbuch: zwei offene Aufgaben, eine erledigte mit Zeit, eine Notiz
-  const t0 = todayS(), now = nowSec();
-  const L = [
-    { Art: "Aufgabe", Titel: "Mengen Bodenplatte mit Statik abgleichen", LV: lid, Faellig: t0 + DAY, Erledigt: false },
-    { Art: "Aufgabe", Titel: "Firmen für Rohbau anfragen", LV: lid, Faellig: t0 + 7 * DAY, Erledigt: false },
-    { Art: "Aufgabe", Titel: "Bestand aufmessen", Erledigt: true, Datum: t0 - DAY, Von: "09:00", Bis: "11:30", Dauer: 2.5 },
-    { Art: "Notiz", Titel: "Zufahrt nur über den Musterweg", Notiz: "Bauherr wünscht keine Baufahrzeuge in der Gartenstraße.", Erledigt: true, Datum: t0 }
-  ].map(x => ({ Projekt: pid, Angelegt: now, ...x }));
-  const keys = [...new Set(L.flatMap(Object.keys))];
-  await apply([["BulkAddRecord", T.log, L.map(() => null), Object.fromEntries(keys.map(k => [k, L.map(x => x[k] ?? null)]))]]);
+  await apply([["BulkAddRecord", T.pos, list.map(() => null), Object.fromEntries(cols.map(c => [c, list.map(x => x[c])]))]]);
 }
 
 // ---------- Ereignisse ----------
@@ -148,9 +138,7 @@ async function refresh() {
 }
 function isTyping() {
   const a = document.activeElement;
-  if (a?.id === "qi" && !a.value) return pendingSaves() || $("dlg").open;   // leeres Logbuch-Eingabefeld hält nichts auf
-  if ($("tmenu")) return true;   // Projektwahl für einen neuen Eintrag ist offen
-  return pendingSaves() || $("dlg").open || ui.ask || (a && a.closest?.("#main, #pcol") && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName));
+  return pendingSaves() || $("dlg").open || (a && a.closest?.("#main, #pcol") && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName));
 }
 
 async function init() {

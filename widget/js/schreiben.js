@@ -1,10 +1,10 @@
 // ======================================================
-// LV-APP · Schritt 1 „Schreiben“: die Druckseite ist der Editor
+// AVA-APP · Schritt 1 „Schreiben“: die Druckseite ist der Editor
 // Links Inhalt und Mengen-Variablen, in der Mitte die Seite, unten Summe und nächster Schritt.
 // ======================================================
 "use strict";
 
-let docView = localStorage.getItem("lv1.view") || "preise";   // preise | bieter | kurz
+let docView = localStorage.getItem("ava2.view") || "preise";   // preise | bieter | kurz
 const showText = new Set();                                    // Titel, bei denen das Textfeld offen ist
 
 // ------------------------------------------------------
@@ -278,7 +278,7 @@ function showBar(el, isTitle = false) {
   bar.style.left = Math.max(8, Math.min(el.offsetLeft + 80, paper.clientWidth - bar.offsetWidth - 8)) + "px";
 }
 
-ACT.docView = el => { docView = el.dataset.v; localStorage.setItem("lv1.view", docView); renderAll(); };
+ACT.docView = el => { docView = el.dataset.v; localStorage.setItem("ava2.view", docView); renderAll(); };
 ACT.jump = el => { document.getElementById(el.dataset.to)?.scrollIntoView({ behavior: "smooth", block: "start" }); document.querySelectorAll("#toc a.on").forEach(a => a.classList.remove("on")); el.classList.add("on"); };
 ACT.printLv = async () => { await flushAll(); printLv(docView); };
 ACT.excelLv = async () => { await flushAll(); exportXlsx(true); };

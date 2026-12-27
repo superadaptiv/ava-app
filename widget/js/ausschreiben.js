@@ -1,5 +1,5 @@
 // ======================================================
-// LV-APP · Schritt 2 „Ausschreiben“: so sieht es der Bieter, Firmen wählen, Unterlagen erzeugen
+// AVA-APP · Schritt 2 „Ausschreiben“: so sieht es der Bieter, Firmen wählen, Unterlagen erzeugen
 // ======================================================
 "use strict";
 
@@ -73,8 +73,6 @@ ACT.startTender = async () => {
   const acts = [["BulkAddRecord", T.angebote, ids.map(() => null), { LV: ids.map(() => l.id), Firma: ids, Status: ids.map(() => "angefragt"), Angefragt_am: ids.map(() => dateSec()) }]];
   const first = stand(l) === "Entwurf";
   if (first) acts.push(["UpdateRecord", T.lvs, l.id, { Bearbeitungsstand: "Ausschreibung" }]);
-  const names = ids.map(id => byId(db.firmen, id)?.Name).filter(Boolean);
-  acts.push(logAction(l, `${lvShort(l)} an ${ids.length} ${ids.length === 1 ? "Firma" : "Firmen"} ${first ? "ausgeschrieben" : "zusätzlich angefragt"}`, names.join(", ")));
   await apply(acts);
   picked = new Set();
   renderAll();

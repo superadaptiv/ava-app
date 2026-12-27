@@ -1,5 +1,10 @@
-Testhilfen (nicht ins Release-Zip): zum Ausführen in den Ordner lv-app/ kopieren,
-dort `python3 -m http.server 8765` starten und mit headless Chrome öffnen:
-  --dump-dom http://localhost:8765/test-harness.html  (bzw. test-leer.html)
-  --screenshot http://localhost:8765/shot.html?s=log&pc=1&grp=1
-Stand: 1.7.1 (ausgeliefert), 63 Prüfungen OK (auch bei 390 px Breite). test-harness braucht --virtual-time-budget=40000.
+Testhilfen (nicht ins Release-Zip).
+
+Im Hauptordner des Repos:
+  python3 -m http.server 8765 &
+  node _test/pruefen.mjs
+
+Braucht Playwright (npm i -g playwright) und Chrome (/usr/bin/google-chrome, sonst CHROME=/pfad/zu/chrome).
+Geprüft wird in der Demo ohne Grist: Einrichtung, Liste der LVs, die vier Schritte, Titel im Druck,
+Rechnung ohne Logbuch, Archivieren und Löschen von Projekten.
+Stand 2.0.0: 27 Prüfungen OK.

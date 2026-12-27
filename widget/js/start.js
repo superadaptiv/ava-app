@@ -1,6 +1,6 @@
 // ======================================================
-// LV-APP · LVs: Fortschritt, Projektwahl, neues LV, Projekt anlegen, LV-Menü
-// (die Liste selbst zeichnet buero.js als Register 02)
+// AVA-APP · LVs: Fortschritt, Projektwahl, neues LV, Projekt anlegen, LV-Menü
+// (die Liste selbst zeichnet projekte.js)
 // ======================================================
 "use strict";
 
@@ -25,7 +25,7 @@ function lvProgress(l) {
 }
 
 // ---------- Projektspalte (Klick auf Projektnummer-ID in der Seitenleiste) ----------
-// Zeigt Projektdaten zum Bearbeiten und die Liste zum Wechseln; buero.js zeichnet sie.
+// Zeigt Projektdaten zum Bearbeiten und die Liste zum Wechseln; projekte.js zeichnet sie.
 function closeProjMenu() { if (ui.pcol) { ui.pcol = false; renderAll(); } }
 ACT.projMenu = async () => {
   if (ui.pcol) await flushAll();
@@ -44,7 +44,7 @@ ACT.pickProject = async el => {
   ui.pcol = false; ui.psw = false;
   rememberProject(Number(el.dataset.id));
   if (ui.screen === "lv") ui.screen = "start";
-  ui.posId = null; ui.ask = null; ui.target = null;
+  ui.posId = null;
   saveUi(); renderAll();
 };
 
@@ -165,7 +165,7 @@ function projectDialog(p) {
         rec.Status = "laufend";
         const r = await apply([["AddRecord", T.projekte, null, rec]]);
         rememberProject(newId(r));
-        ui.screen = "log"; saveUi();
+        ui.screen = "start"; saveUi();
         toast("Projekt angelegt.");
       } else await apply([["UpdateRecord", T.projekte, p.id, rec]]);
       renderAll();
