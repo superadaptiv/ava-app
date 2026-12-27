@@ -1,0 +1,18 @@
+<!doctype html><html><head><meta charset="utf-8"><style>body{margin:0}iframe{border:0;width:100vw;height:100vh}</style></head><body><iframe id="f"></iframe><script>
+const p=new URLSearchParams(location.search);localStorage.setItem("lv1.proj",p.get("p")||"1");localStorage.setItem("lv1.screen",p.get("s")||"log");if(p.get("lv")){localStorage.setItem("lv1.screen","lv");localStorage.setItem("lv1.lv",p.get("lv"));localStorage.setItem("lv1.step",p.get("step")||"1");}
+const f=document.getElementById("f");f.src="widget/index.html?demo"+(p.get("abr")?"&abr":"");
+f.onload=()=>setTimeout(()=>{const W=f.contentWindow,D=f.contentDocument;
+ if(p.get("pc"))D.querySelector(".vnr").click();
+ if(p.get("sw"))setTimeout(()=>{D.querySelector(".psw").click();if(p.get("swg"))setTimeout(()=>D.querySelector('.pswd .pcg').click(),50);},80);
+ if(p.get("nr"))D.querySelector("[data-act=newRech]").click();
+ if(p.get("aw"))D.querySelector("#foot [data-act=award]").click();
+ if(p.get("rs"))W.eval(`rechSel=${p.get("rs")};renderAll()`);
+ if(p.get("many"))W.eval(`for(let i=0;i<6;i++)db.projekte.push({id:100+i,Projektnummer:"26"+(10+i),Kuerzel:"X"+i,Projektname:"Testprojekt "+(i+1),Status:"laufend"});renderAll()`);
+ if(p.get("notimer"))W.eval(`db.log.forEach(x=>x.Timer_Start=null);renderAll()`);
+ if(p.get("drw"))W.eval(`ui.pcDrw=true;renderAll()`);
+ if(p.get("pf"))setTimeout(()=>{W.eval(`ui.pcFilt="${p.get("pf")}";renderAll()`)},120);
+ if(p.get("grp"))setTimeout(()=>D.querySelectorAll(".pcg").forEach(b=>b.click()),100);
+ if(p.get("ask")){const id=W.eval("db.log.find(x=>x.Titel==='Rückruf Bauherr wegen Bemusterung').id");D.querySelector(`[data-act=check][data-id="${id}"]`).click();}
+ if(p.get("type")){const q=D.getElementById("qi");q.value=p.get("type");q.dispatchEvent(new W.Event("input",{bubbles:true}));q.focus();}
+},500);
+</script></body></html>

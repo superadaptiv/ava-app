@@ -1,0 +1,7 @@
+<!doctype html><html><head><meta charset="utf-8"><style>body{margin:0}iframe{border:0;width:100vw;height:100vh}#a{position:absolute;left:-9999px;width:1440px;height:900px}</style></head><body><iframe id="a"></iframe><iframe id="v"></iframe><script>
+// Druckvorschau Prüfvermerk als Bild: ?abr=1 öffnet LV 02 Schritt 4 und fängt window.open ab
+localStorage.setItem("lv1.proj","1");localStorage.setItem("lv1.screen","lv");localStorage.setItem("lv1.lv","1");localStorage.setItem("lv1.step","4");
+const a=document.getElementById("a");a.src="widget/index.html?demo&abr";
+a.onload=()=>setTimeout(()=>{const W=a.contentWindow;let H="";W.open=()=>({document:{open(){},write(h){H+=h},close(){}}});
+ W.eval("ACT.printPruef()");const v=document.getElementById("v");const d=v.contentDocument;d.open();d.write(H.replace('<base href="','<base data-x href="'));d.close();},600);
+</script></body></html>
