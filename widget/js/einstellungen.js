@@ -1,5 +1,5 @@
 // ======================================================
-// LV-APP · Einstellungen: Büro (Briefkopf, MwSt., Logo) und Firmenliste
+// AVA-APP · Einstellungen: Büro (Briefkopf, MwSt., Logo, Titel im Druck) und Firmenliste
 // Büro-Angaben liegen in den Widget-Optionen von Grist, Firmen in der Tabelle „Firmen“.
 // ======================================================
 "use strict";
@@ -15,6 +15,9 @@ function openSettings() {
     <div class="grid2"><label class="fld"><span>MwSt. in %</span><input name="mwst" value="${esc(String(s.mwst).replace(".", ","))}"></label><label class="fld"><span>Schrittweite der OZ</span><input name="step" value="${esc(s.step)}"></label></div>
     <label class="fld"><span>Logo für den Druck (PNG oder JPG, klein halten)</span><input type="file" id="logoIn" accept="image/png,image/jpeg"></label>
     <div id="logoPrev">${s.logo ? `<img src="${esc(s.logo)}" style="max-height:48px"> <button type="button" class="link" id="logoDel">entfernen</button>` : ""}</div>
+    <h3 class="sub">Titel im Druck</h3>
+    <p class="muted small">Steht groß auf dem Deckblatt und in der Fußzeile. Leer lassen für den Vorschlag.</p>
+    <div class="grid2">${DRUCKTITEL.map(([k, l, d]) => `<label class="fld"><span>${esc(l)}</span><input name="t_${k}" value="${esc(s.titel?.[k] || "")}" placeholder="${esc(d)}"></label>`).join("")}</div>
     <p class="muted small">Version ${VERSION}</p>`;
   const firmen = `<table class="ftable"><thead><tr><th>Name</th><th>Gewerke</th><th>E-Mail</th><th>Ansprechpartner</th><th>Telefon</th><th></th></tr></thead><tbody>
     ${db.firmen.map(f => `<tr data-fid="${f.id}">${["Name", "Gewerke", "E_Mail", "Ansprechpartner", "Telefon"].map(k => `<td><input data-ff="${k}" value="${esc(f[k] || "")}"></td>`).join("")}
@@ -51,7 +54,8 @@ function openSettings() {
     },
     onSubmit: async fd => {
       settings = { ...settings, buero: fd.get("buero") || "", anschrift: fd.get("anschrift") || "", kontakt: fd.get("kontakt") || "",
-        mwst: parseDe(fd.get("mwst")) || 19, step: Math.max(1, Math.round(parseDe(fd.get("step")))) || 10, logo };
+        mwst: parseDe(fd.get("mwst")) || 19, step: Math.max(1, Math.round(parseDe(fd.get("step")))) || 10, logo,
+        titel: Object.fromEntries(DRUCKTITEL.map(([k]) => [k, String(fd.get("t_" + k) || "").trim()]).filter(([, v]) => v)) };
       try { await grist.widgetApi.setOptions(settings); toast("Gespeichert."); }
       catch (e) { toast("Speichern nicht möglich. Hat das Widget vollen Dokumentzugriff?"); }
       renderAll();

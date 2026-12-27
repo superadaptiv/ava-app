@@ -1,5 +1,23 @@
 # Änderungen
 
+## 2.0.0 – 27.12.2026
+
+Neustart als reine AVA-App in einem eigenen Repository. Gedacht für eine **neue Grist-Datei**.
+
+- **Logbuch entfällt:** Aufgaben, Zeiten, Notizen, Timer, Stundenliste und Bautagebuch sind entfernt, ebenso die Tabelle **Logbuch** im Datenmodell. Die Leiste hat nur noch das Register **AVA** und ⚙.
+- **LV-Liste** ohne Spalte Stunden und ohne offene Aufgaben.
+- **Abrechnen:** Die Prüffrist steht an der Rechnung (Liste links und Kopf der Rechnung), es wird keine Aufgabe mehr angelegt. Ausschreibung, Zuschlag, Freigabe und Zurückweisen schreiben keine Notizen mehr.
+- **Prüfvermerk-Druck entfällt.** Der Rechenweg steht weiter rechts unten in Schritt 4.
+- **Handy-Ansicht entfällt.** Die App ist für Bildschirme ab etwa 1024 px gedacht.
+- **Neu: Titel im Druck.** In ⚙ Einstellungen lässt sich der Titel jedes Ausdrucks frei wählen (LV mit Preisen, LV für Bieter, Kurz-LV, Preisspiegel, Vergabevorschlag), z. B. „Kostenberechnung“ statt „Kostenanschlag“. Er steht auf dem Deckblatt, in der Fußzeile, im Fenstertitel und auf dem Knopf. Leer = Vorgabe.
+- **Neu: Projekt archivieren.** Ein abgeschlossenes Projekt mit LVs lässt sich aus der Arbeitsdatei entfernen, nachdem in Grist eine Kopie der Datei als Archiv gespeichert ist. Entfernt werden LVs, Titel, Positionen, Angebote, Preise, Rechnungen, Mengen und Variablen des Projekts; Firmen und Einstellungen bleiben. Projekte ohne LV lassen sich wie bisher löschen.
+- Die App merkt sich Projekt und LV unter neuen Schlüsseln (`ava2.*`), damit sie nicht mit einer LV-App 1.x im selben Browser kollidiert.
+- Testhilfen: `_test/pruefen.mjs` prüft die Demo automatisch.
+
+---
+
+Ältere Versionen der LV-App (mit Logbuch):
+
 ## 1.7.1 – 12.12.2026
 
 Handy-Ansicht überarbeitet, getestet auf iPhone-14-Größe (390 × 844 px). Gilt nur für Fenster bis 640 px Breite; Laptop, Großbild und Tablet bleiben unverändert.

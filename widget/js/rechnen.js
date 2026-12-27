@@ -1,5 +1,5 @@
 // ======================================================
-// LV-APP · Rechnen: Formeln im Mengenfeld und Variablen je Projekt
+// AVA-APP · Rechnen: Formeln im Mengenfeld und Variablen je Projekt
 // Eigener kleiner Rechenkern (kein eval): + − × / : ( ), Komma, Variablen
 // ======================================================
 "use strict";

@@ -1,5 +1,5 @@
 // ======================================================
-// LV-APP · Ausgabe: Drucken (PDF), Excel, Einlesen (Excel, CSV, GAEB)
+// AVA-APP · Ausgabe: Drucken (PDF), Excel, Einlesen (Excel, CSV, GAEB)
 // ======================================================
 "use strict";
 
@@ -97,7 +97,7 @@ function openPrint(title, body, { foot = "", landscape = false } = {}) {
 <script src="vendor/paged.polyfill.min.js"><\/script></head><body>${body}</body></html>`);
   w.document.close();
 }
-// Einfache Ausdrucke ohne Seitenumbruch-Werkzeug (Stundenliste, Bautagebuch): ganzes HTML-Dokument in die Vorschau
+// Einfache Ausdrucke ohne Seitenumbruch-Werkzeug: ganzes HTML-Dokument in die Vorschau
 function openPreviewDoc(title, html) {
   const w = openWin(); if (!w) return;
   const doc = html.replace("</head>", `<style>${PREVIEW_CSS}</style></head>`)
@@ -107,7 +107,7 @@ function openPreviewDoc(title, html) {
 
 function lvPrintHtml(mode, l = lv()) {
   const pr = projectOf(l), bieter = mode === "bieter", kurz = mode === "kurz";
-  const kind = bieter ? "Leistungsverzeichnis" : kurz ? "Kurz-LV" : "Kostenanschlag";
+  const kind = docTitle(bieter ? "ausschreibung" : kurz ? "kurz" : "kostenanschlag");
   const money = v => bieter ? "" : fmtMoney(v);
   const info = [
     ["Bauvorhaben", [projLabel(pr), pr?.Strasse, [pr?.PLZ, pr?.Ort].filter(Boolean).join(" ")].filter(Boolean).join(", ")],
@@ -116,7 +116,7 @@ function lvPrintHtml(mode, l = lv()) {
     ["Stand", today()]
   ].filter(r => String(r[1] || "").trim());
   let h = `<section class="cover">${officeHead()}
-    <div class="kind">${kind}</div><div class="name">LV ${esc(l.LV_Nummer)} · ${esc(l.LV_Bezeichnung)}</div>
+    <div class="kind">${esc(kind)}</div><div class="name">LV ${esc(l.LV_Nummer)} · ${esc(l.LV_Bezeichnung)}</div>
     <table>${info.map(r => `<tr><td>${esc(r[0])}</td><td>${br(r[1])}</td></tr>`).join("")}</table>
     ${bieter ? `<div class="box"><b>Bieter</b><div class="line"></div><div class="lab">Name, Anschrift, Stempel</div>
       <table class="sumbox" style="width:100%;margin-top:4mm"><tr><td>Angebotssumme netto</td><td class="v"></td></tr>
@@ -246,7 +246,7 @@ function exportXlsx(withPrices, l = lv()) {
   const add = cells => { out.push(cells); return out.length; };
   add([{ v: projLabel(pr), s: XS.h1 }]);
   add([{ v: lvLabel(l), s: XS.bold }]);
-  add([{ v: `${withPrices ? "Kostenanschlag" : "Bitte die gelben Felder (EP) ausfüllen"} · Stand ${today()}`, s: XS.sub }]);
+  add([{ v: `${withPrices ? docTitle("kostenanschlag") : "Bitte die gelben Felder (EP) ausfüllen"} · Stand ${today()}`, s: XS.sub }]);
   add([]);
   const H = XS.head;
   add(["OZ", "Kurztext", "Langtext", "Menge", "ME", "EP in €", "GB in €", "Art"].map(v => ({ v, s: H })));

@@ -1,7 +1,7 @@
 // ======================================================
-// LV-APP · Schritt 4 „Abrechnen“ (seit 1.5)
+// AVA-APP · Schritt 4 „Abrechnen“ (seit 1.5)
 // Rechnungen der beauftragten Firma gegen ihr Angebot prüfen: kumulativ nach VOB/B oder als Einzelrechnung,
-// Nachlass, Einbehalt und Skonto, Prüfvermerk, Freigabe an den Bauherrn. Zahlungen erfasst die App nicht.
+// Nachlass, Einbehalt und Skonto, Freigabe an den Bauherrn. Zahlungen erfasst die App nicht.
 // ======================================================
 "use strict";
 
@@ -18,7 +18,6 @@ const lvRechs = (lvId = ui.lvId) => db.rech.filter(r => refId(r.LV) === lvId)
 const winnerOf = (lvId = ui.lvId) => db.angebote.find(b => refId(b.LV) === lvId && b.Status === "Zuschlag") || null;
 const pruefFrist = r => r?.Eingang ? num(r.Eingang) + (rechArt(r) === "Schluss" ? 30 : 21) * DAY : null;   // § 16 VOB/B
 const hasVal = v => v !== null && v !== undefined && v !== "";
-const rechTask = r => `${rechLabel(r)} ${shortName(byId(db.angebote, refId(r.Angebot)))} prüfen`;
 
 function mengenOf(rid) {
   const m = new Map();
@@ -32,7 +31,7 @@ function vertragsEP(b, p, idx) {
   return r && hasVal(r.EP) ? num(r.EP) : num(p.Einheitspreis);
 }
 
-// Eine Rechnung durchrechnen: Zeilen der Prüftabelle und Prüfvermerk
+// Eine Rechnung durchrechnen: Zeilen der Prüftabelle und Rechenweg
 function computeRech(r, l = lv()) {
   const b = byId(db.angebote, refId(r.Angebot)) || winnerOf(l.id), idx = priceIndex();
   const valid = lvRechs(l.id).filter(x => rechStatus(x) !== "zurückgewiesen");
@@ -160,7 +159,7 @@ function pruefHtml(R) {
   return h;
 }
 
-// Rechenweg wie im Prüfvermerk
+// Rechenweg
 function rechenZeilen(R) {
   const z = [["Leistung geprüft" + (isKum(R.r) ? ", kumuliert" : ""), R.leistung]];
   if (R.nachlass) z.push([`− Nachlass ${fmtIn(R.nlP, 2)} %`, -R.nachlass], ["= Leistung netto", R.netto, "s"]);
@@ -180,7 +179,6 @@ function footAbrechnen(R) {
   return `${fcell("lt. Firma netto", hasVal(r.Summe_lt_Firma) ? `${fmtMoney(r.Summe_lt_Firma)} €` : "–", "ka")}
     ${fcell("geprüft netto", `${fmtMoney(R.netto)} €`)}${diff ? fcell("Differenz", `${diff < 0 ? "− " : "+ "}${fmtMoney(Math.abs(diff))} €`, "ka") : ""}
     ${fcell("Zahlbetrag", `${fmtMoney(R.zahl)} €`)}<span></span>
-    <button data-act="printPruef">Prüfvermerk drucken</button>
     ${st === "freigegeben" ? ftext(`<div class="lab">freigegeben</div><div class="v">${fmtDayY(r.Freigegeben_am)}</div>`, "end") : st === "zurückgewiesen" ? ftext(`<span class="muted">zurückgewiesen</span>`, "end")
       : `<button class="p" data-act="freeRech" ${R.open || R.leistung <= 0 ? `disabled title="${R.open ? "Erst alle Mengen prüfen." : "Noch keine geprüfte Menge."}"` : ""}>Freigeben →</button>`}`;
 }
@@ -258,7 +256,7 @@ ACT.rechWieFirma = async () => {
   renderAll(); toast(`${todo.length} ${todo.length === 1 ? "Menge" : "Mengen"} wie Firma übernommen.`);
 };
 
-// Neue Rechnung: Kopf abfragen, Aufgabe im Logbuch zum Ende der Prüffrist
+// Neue Rechnung: Kopf abfragen; die Prüffrist steht danach an der Rechnung
 ACT.newRech = () => {
   const l = lv(), w = winnerOf(l.id); if (!w) { toast("Erst den Zuschlag erteilen."); return; }
   const list = lvRechs(l.id), nr = Math.max(0, ...list.map(x => num(x.Lfd_Nr))) + 1;
@@ -280,26 +278,17 @@ ACT.newRech = () => {
     const res = await apply([["AddRecord", T.rech, null, rec]]);
     const r = byId(db.rech, newId(res));
     rechSel = r.id;
-    await apply([["AddRecord", T.log, null, { Projekt: refId(l.Projekt) || 0, LV: l.id, Art: "Aufgabe", Titel: rechTask(r), Notiz: [r.Nummer_Firma ? "Rechnung " + r.Nummer_Firma : "", hasVal(r.Summe_lt_Firma) ? fmtMoney(r.Summe_lt_Firma) + " € netto lt. Firma" : ""].filter(Boolean).join(" · "), Faellig: pruefFrist(r), Erledigt: false, Angelegt: nowSec() }]]);
-    renderAll(); toast(`${rechLabel(r)} erfasst. Im Logbuch steht die Aufgabe bis ${fmtDay(pruefFrist(r), false)}.`, 4500);
+    renderAll(); toast(`${rechLabel(r)} erfasst. Prüffrist bis ${fmtDay(pruefFrist(r), false)}.`, 4500);
   } });
 };
 
-// offene Aufgabe „AR 3 … prüfen“ im Logbuch abhaken
-function closeTaskActs(r, note) {
-  const t = db.log.find(x => x.Art === "Aufgabe" && !isTrue(x.Erledigt) && refId(x.LV) === refId(r.LV) && x.Titel === rechTask(r));
-  return t ? [["UpdateRecord", T.log, t.id, { Erledigt: true, Datum: todayS(), Notiz: [t.Notiz, note].filter(Boolean).join(" · ") }]] : [];
-}
-
 ACT.freeRech = async () => {
   const r = byId(db.rech, rechSel); if (!r) return;
-  const R = computeRech(r), l = lv();
+  const R = computeRech(r);
   if (!await confirmBox(`${rechLabel(r)} freigeben?\n\nZahlbetrag ${fmtMoney(R.zahl)} € brutto${R.skonto ? ` (mit Skonto ${fmtMoney(R.zahl - R.skonto)} €)` : ""}.\nDie Freigabe geht an den Bauherrn. Danach lässt sich die Rechnung nicht mehr ändern, die Freigabe aber zurücknehmen.`, "Freigeben")) return;
-  const acts = [["UpdateRecord", T.rech, r.id, { Status: "freigegeben", Freigegeben_am: todayS(), Freigegeben_Betrag: R.zahl, Geprueft_am: r.Geprueft_am || todayS() }],
-    ...closeTaskActs(r, "freigegeben"),
-    logAction(l, `Freigabe ${rechLabel(r)} ${shortName(R.b)}`, `${fmtMoney(R.zahl)} € brutto zur Zahlung · geprüft netto ${fmtMoney(R.netto)} €`)];
-  await apply(acts); renderAll();
-  toast(`${rechLabel(r)} freigegeben. Der Prüfvermerk lässt sich jetzt drucken.`, 4500);
+  await apply([["UpdateRecord", T.rech, r.id, { Status: "freigegeben", Freigegeben_am: todayS(), Freigegeben_Betrag: R.zahl, Geprueft_am: r.Geprueft_am || todayS() }]]);
+  renderAll();
+  toast(`${rechLabel(r)} freigegeben.`, 4500);
 };
 ACT.unfreeRech = async () => {
   const r = byId(db.rech, rechSel); if (!r) return;
@@ -315,8 +304,7 @@ ACT.rejectRech = () => {
     <div class="dlg-btns"><button value="cancel" class="btn">Abbrechen</button><button value="ok" class="btn danger">Zurückweisen</button></div>`,
   { onOpen: f => f.Grund.focus(), onSubmit: async fd => {
     const g = fd.get("Grund").trim();
-    await apply([["UpdateRecord", T.rech, r.id, { Status: "zurückgewiesen", Bemerkung: g }], ...closeTaskActs(r, "zurückgewiesen"),
-      logAction(lv(), `${rechLabel(r)} ${shortName(byId(db.angebote, refId(r.Angebot)))} zurückgewiesen`, g)]);
+    await apply([["UpdateRecord", T.rech, r.id, { Status: "zurückgewiesen", Bemerkung: g }]]);
     renderAll();
   } });
 };
@@ -324,42 +312,6 @@ ACT.delRech = async () => {
   const r = byId(db.rech, rechSel); if (!r) return;
   if (!await confirmBox(`${rechLabel(r)} mit allen Mengen löschen?`, "Löschen", true)) return;
   const ids = db.rmengen.filter(x => refId(x.Rechnung) === r.id).map(x => x.id);
-  await apply([...(ids.length ? [["BulkRemoveRecord", T.rmengen, ids]] : []), ["RemoveRecord", T.rech, r.id], ...closeTaskActs(r, "Rechnung gelöscht")]);
+  await apply([...(ids.length ? [["BulkRemoveRecord", T.rmengen, ids]] : []), ["RemoveRecord", T.rech, r.id]]);
   rechSel = null; renderAll();
 };
-
-// ------------------------------------------------------
-// PRÜFVERMERK (A4, Druckvorschau)
-// ------------------------------------------------------
-ACT.printPruef = () => {
-  const r = byId(db.rech, rechSel); if (!r) return;
-  const R = computeRech(r), l = R.l, pr = projectOf(l), firm = R.b ? byId(db.firmen, refId(R.b.Firma)) : null;
-  const kv = (a, b) => `<td>${esc(a)}</td><td><b>${esc(b || "–")}</b></td>`;
-  const zahlText = R.skonto ? `${fmtMoney(R.zahl)} € (mit Skonto ${fmtMoney(R.zahl - R.skonto)} €${R.skontoBis ? " bei Zahlung bis " + fmtDayY(R.skontoBis) : ""})` : `${fmtMoney(R.zahl)} €`;
-  const h = `<section class="pv">${officeHead()}
-    <div class="pvh"><h2>Prüfvermerk ${esc(RART_LANG[rechArt(r)])}${rechArt(r) === "Schluss" ? "" : " " + esc(r.Lfd_Nr || "")}</h2>
-      <div>${r.Geprueft_am ? "geprüft " + fmtDayY(r.Geprueft_am) : "Stand " + today()}${pruefFrist(r) ? "<br>Prüffrist bis " + fmtDayY(pruefFrist(r)) : ""}</div></div>
-    <table class="kv"><tbody>
-      <tr>${kv("Bauvorhaben", [pr?.Projektnummer, projLabel(pr)].filter(Boolean).join(" · "))}${kv("Bauherr", pr?.Bauherr)}</tr>
-      <tr>${kv("Leistung", lvLabel(l))}${kv("Firma", firm?.Name)}</tr>
-      <tr>${kv("Rechnung", [r.Nummer_Firma, r.Rechnungsdatum ? "vom " + fmtDayY(r.Rechnungsdatum) : ""].filter(Boolean).join(" "))}${kv("Eingang", fmtDayY(r.Eingang))}</tr>
-      <tr>${kv("Summe lt. Firma", hasVal(r.Summe_lt_Firma) ? fmtMoney(r.Summe_lt_Firma) + " € netto" : "")}${kv("Leistung bis", fmtDayY(r.Leistung_bis))}</tr>
-    </tbody></table>
-    <table class="calc"><tbody>${rechenZeilen(R).map(([t, v, c]) => `<tr class="${c || ""}"><td>${esc(t)}</td><td>${v < 0 ? "− " + fmtMoney(-v) : fmtMoney(v)} €</td></tr>`).join("")}</tbody></table>
-    ${R.kuerz.length ? `<h3>Kürzungen gegenüber der Rechnung</h3><table class="ps kz"><thead><tr><th>OZ</th><th>Leistung</th><th>lt. Firma</th><th>geprüft</th><th>€</th><th style="text-align:left">Grund</th></tr></thead><tbody>
-      ${R.kuerz.map(x => `<tr><td>${esc(x.p.Positionsnummer)}</td><td>${esc(x.p.Kurztext)}</td><td>${fmtQty(x.qf)}</td><td>${fmtQty(x.qg)}</td><td>− ${fmtMoney(x.kz)}</td><td style="text-align:left">${esc(x.grund)}</td></tr>`).join("")}</tbody></table>` : ""}
-    <p class="note">${isKum(r) ? "Alle Mengen kumuliert seit Beginn." : "Einzelrechnung: nur die Leistung dieser Rechnung."} Einheitspreise laut Auftrag${R.b?.Eingang ? " (Angebot vom " + fmtDayY(R.b.Eingang) + ")" : ""}.</p>
-    <div class="frei">Sachlich und rechnerisch richtig. Zur Zahlung freigegeben: <b>${zahlText}</b></div>
-    <div class="sign"><div>Datum, Unterschrift Bauleitung</div><div>Datum, Unterschrift Bauherr</div></div></section>`;
-  openPrint(`Prüfvermerk ${rechLabel(r)} · ${lvLabel(l)}`, `<style>${PRUEF_CSS}</style>${h}`, { foot: `${projLabel(pr)} · ${lvLabel(l)} · Prüfvermerk ${rechLabel(r)}` });
-};
-const PRUEF_CSS = `.pv .office{display:flex;justify-content:space-between;align-items:flex-start;font-size:8pt;color:#444}.pv .office img{max-height:14mm;max-width:55mm}
-.pv .sign{margin-top:14mm;break-inside:avoid}.pv .frei{break-inside:avoid}
-.pv .pvh{display:flex;justify-content:space-between;align-items:flex-end;border-top:1.2pt solid #111;margin-top:4mm;padding-top:3mm}
-.pv .pvh h2{font-size:17pt;font-weight:400;margin:0}.pv .pvh div{text-align:right;font-size:8.5pt;color:#555}
-.pv table.kv{width:100%;margin:4mm 0;border-collapse:collapse;font-size:9pt}.pv table.kv td{padding:.8mm 0;vertical-align:top;width:25%}.pv table.kv td:nth-child(odd){color:#555}
-.pv table.calc{width:100%;border-collapse:collapse;border-top:.6pt solid #111;font-size:10pt}.pv table.calc td{padding:1.2mm 1.5mm;border-bottom:.3pt solid #ccc}
-.pv table.calc td:last-child{text-align:right;font-family:"JetBrains Mono",Menlo,monospace}.pv table.calc tr.s td{border-bottom:.6pt solid #111}
-.pv table.calc tr.z td{font-size:12.5pt;border-top:1.2pt solid #111;border-bottom:1.2pt solid #111;padding:2.4mm 1.5mm}
-.pv h3{font-size:8pt;letter-spacing:.08em;text-transform:uppercase;font-weight:500;margin:6mm 0 1mm}
-.pv .note{font-size:8pt;color:#555;margin:3mm 0}.pv .frei{border:.6pt solid #111;padding:3mm 4mm;margin:4mm 0 0;font-size:10pt}`;

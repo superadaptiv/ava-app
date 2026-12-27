@@ -1,5 +1,5 @@
 // ======================================================
-// LV-APP · Schritt 3 „Vergeben“: Angebote einlesen, Preisspiegel, Zuschlag – alles auf einer Seite
+// AVA-APP · Schritt 3 „Vergeben“: Angebote einlesen, Preisspiegel, Zuschlag – alles auf einer Seite
 // ======================================================
 "use strict";
 
@@ -152,11 +152,11 @@ function footVergeben(C) {
   const w = C.winner, best = C.ranked[0];
   if (w) { const r = C.res.get(w.id);
     return `${ftext(`<div class="lab">Zuschlag an</div><div class="v">${esc(firmName(w))}</div>`)}${fcell("Auftrag netto", `${fmtMoney(r.netto)} €`)}<span></span>
-      <button data-act="undoAward">Zuschlag zurücknehmen</button><button class="p" data-act="printSpiegel">Vergabevorschlag drucken</button>`; }
+      <button data-act="undoAward">Zuschlag zurücknehmen</button><button class="p" data-act="printSpiegel">${esc(docTitle("vergabe"))} drucken</button>`; }
   if (!best) return `${ftext(`<span class="muted">Noch kein Angebot eingelesen.</span>`)}<span></span><button data-act="step" data-step="2">← Zurück zu Ausschreiben</button>`;
   return `${ftext(`<div class="lab">Vorschlag</div><div class="v">${esc(firmName(best.b))}</div>`)}${fcell("Angebot netto", `${fmtMoney(best.netto)} €`)}
     ${best.kaDev != null || best.missing.length ? fcell("Kostenansatz", `${best.kaDev != null ? fmtPct(best.kaDev) : "–"}${best.missing.length ? ` · <span style="color:var(--w)">${best.missing.length === 1 ? "1 Preis fehlt" : best.missing.length + " Preise fehlen"}</span>` : ""}`) : ""}<span></span>
-    <button data-act="printSpiegel">Preisspiegel drucken</button><button class="p" data-act="award" data-id="${best.b.id}">Zuschlag erteilen →</button>`;
+    <button data-act="printSpiegel">${esc(docTitle("preisspiegel"))} drucken</button><button class="p" data-act="award" data-id="${best.b.id}">Zuschlag erteilen →</button>`;
 }
 
 function afterVergeben() {
@@ -361,7 +361,6 @@ ACT.award = async el => {
   if (!vals) return;
   const acts = [["UpdateRecord", T.angebote, b.id, { Status: "Zuschlag", ...vals }], ["UpdateRecord", T.lvs, ui.lvId, { Bearbeitungsstand: "Beauftragt" }]];
   for (const o of C.active) if (o.id !== b.id) acts.push(["UpdateRecord", T.angebote, o.id, { Status: "Absage" }]);
-  acts.push(logAction(lv(), `Zuschlag ${lvShort(lv())} an ${firmName(b)}`, `${fmtMoney(r.netto)} € netto`));
   await apply(acts);
   renderAll();
   toast("Zuschlag erteilt. Der Vergabevorschlag lässt sich jetzt drucken, Rechnungen kommen in Schritt 4.", 5000);
@@ -378,7 +377,7 @@ ACT.undoAward = async () => {
 ACT.printSpiegel = () => {
   const C = computeLv(), l = C.l, pr = projectOf(l), cols = C.ranked.map(r => r.b);
   const w = C.winner, best = w ? C.res.get(w.id) : C.ranked[0];
-  let h = `<section>${officeHead()}<h2 style="font-size:16pt;margin:8mm 0 1mm">${w ? "Vergabevorschlag" : "Preisspiegel"}</h2>
+  let h = `<section>${officeHead()}<h2 style="font-size:16pt;margin:8mm 0 1mm">${esc(docTitle(w ? "vergabe" : "preisspiegel"))}</h2>
     <div style="margin-bottom:5mm">${esc(projLabel(pr))} · ${esc(lvLabel(l))} · Stand ${today()}</div>
     <table class="ps"><thead><tr><th>Rang</th><th>Bieter</th><th>Summe netto</th><th>Nachlass</th><th>Wertung netto</th><th>brutto</th><th>zum Ansatz</th><th style="text-align:left">Hinweise</th></tr></thead><tbody>
     ${C.ranked.map(r => `<tr><td>${r.rank}</td><td>${esc(firmName(r.b))}</td><td>${fmtMoney(r.sum)}</td><td>${r.nl ? fmtMoney(r.nl) : ""}</td><td><b>${fmtMoney(r.netto)}</b></td><td>${fmtMoney(r.netto * (1 + mwstRate()))}</td><td>${r.kaDev != null ? fmtPct(r.kaDev) : ""}</td><td style="text-align:left">${[r.missing.length ? r.missing.length + (r.missing.length === 1 ? " Preis fehlt" : " Preise fehlen") : "", r.flags.length ? r.flags.length + " auffällig" : ""].filter(Boolean).join(", ")}</td></tr>`).join("")}
@@ -392,5 +391,5 @@ ACT.printSpiegel = () => {
   }
   h += `</tbody><tfoot><tr><td></td><td>Wertungssumme netto</td><td></td><td>${fmtMoney(C.kaSum)}</td>${cols.map(b => `<td>${fmtMoney(C.res.get(b.id).netto)}</td>`).join("")}</tr></tfoot></table>
     <p style="font-size:7.5pt;color:#666">! = auffällig (unter 60 % oder über 140 % vom Mittel der anderen Bieter)</p></section>`;
-  openPrint(`${w ? "Vergabevorschlag" : "Preisspiegel"} ${lvLabel(l)}`, h, { foot: `${projLabel(pr)} · ${lvLabel(l)} · ${w ? "Vergabevorschlag" : "Preisspiegel"}`, landscape: true });
+  openPrint(`${docTitle(w ? "vergabe" : "preisspiegel")} ${lvLabel(l)}`, h, { foot: `${projLabel(pr)} · ${lvLabel(l)} · ${docTitle(w ? "vergabe" : "preisspiegel")}`, landscape: true });
 };

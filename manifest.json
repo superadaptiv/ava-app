@@ -1,8 +1,8 @@
 [
   {
-    "name": "LV-App (Logbuch · AVA)",
-    "url": "https://<DEIN-NAME>.github.io/lv-app/widget/",
-    "widgetId": "lv-app",
+    "name": "AVA-App (Ausschreibung · Vergabe · Abrechnung)",
+    "url": "https://<DEIN-NAME>.github.io/ava-app/widget/",
+    "widgetId": "ava-app",
     "published": true,
     "accessLevel": "full"
   }

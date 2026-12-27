@@ -1,11 +1,11 @@
 // ======================================================
-// LV-APP · Kern: Datenmodell, Grist-Zugriff, Zustand, Hilfen
+// AVA-APP · Kern: Datenmodell, Grist-Zugriff, Zustand, Hilfen
 // Klassische Skripte mit gemeinsamen Globals. Ladereihenfolge:
-// kern → rechnen → ausgabe → start → schreiben → ausschreiben → vergeben → abrechnen → einstellungen → buero → app
+// kern → rechnen → ausgabe → start → schreiben → ausschreiben → vergeben → abrechnen → einstellungen → projekte → app
 // ======================================================
 "use strict";
 
-const VERSION = "1.7.1";
+const VERSION = "2.0.0";
 
 // ------------------------------------------------------
 // DATENMODELL (wird bei einer leeren Grist-Datei per Klick angelegt)
@@ -13,7 +13,7 @@ const VERSION = "1.7.1";
 const T = {
   projekte: "Projekte", lvs: "Leistungsverzeichnisse", titel: "Titel", pos: "Positionen",
   vars: "Variablen", firmen: "Firmen", angebote: "Angebote", preise: "Angebotspreise",
-  log: "Logbuch", rech: "Rechnungen", rmengen: "Rechnungsmengen"
+  rech: "Rechnungen", rmengen: "Rechnungsmengen"
 };
 const ch = list => JSON.stringify({ choices: list });
 const EUR = JSON.stringify({ decimals: 2, maxDecimals: 2, numMode: "currency", currency: "EUR" });
@@ -85,21 +85,6 @@ const SCHEMA = [
     { id: "EP", type: "Numeric", widgetOptions: EUR }, { id: "Enthalten", type: "Bool" },
     { id: "GB", type: "Numeric", isFormula: true, formula: "ROUND(($Position.Menge or 0) * ($EP or 0), 2)", widgetOptions: EUR }
   ]},
-  // Logbuch: Aufgaben, Zeiten und Notizen je Projekt. Eine erledigte Aufgabe mit Dauer ist zugleich ein Zeiteintrag.
-  { table: T.log, cols: [
-    { id: "Projekt", type: "Ref:Projekte", show: "Projektname" },
-    { id: "Art", type: "Choice", widgetOptions: ch(["Aufgabe", "Notiz", "Zeit"]) },
-    { id: "Titel", type: "Text" },
-    { id: "Notiz", type: "Text", widgetOptions: JSON.stringify({ wrap: true }) },
-    { id: "LV", type: "Ref:Leistungsverzeichnisse", show: "LV_Bezeichnung" },
-    { id: "Faellig", type: "Date", label: "Fällig", widgetOptions: JSON.stringify({ dateFormat: "DD.MM.YYYY" }) },
-    { id: "Erledigt", type: "Bool" },
-    { id: "Datum", type: "Date", widgetOptions: JSON.stringify({ dateFormat: "DD.MM.YYYY" }) },
-    { id: "Von", type: "Text" }, { id: "Bis", type: "Text" },
-    { id: "Dauer", type: "Numeric", label: "Dauer (h)", widgetOptions: JSON.stringify({ decimals: 2, maxDecimals: 2 }) },
-    { id: "Timer_Start", type: "DateTime:Europe/Berlin", label: "Timer seit" },
-    { id: "Angelegt", type: "DateTime:Europe/Berlin" }
-  ]},
   // Abrechnung (seit 1.5): eine Zeile je Rechnung, Mengen je Position und Rechnung (kumuliert bzw. bei Einzelrechnung nur neu)
   { table: T.rech, cols: [
     { id: "LV", type: "Ref:Leistungsverzeichnisse", show: "LV_Bezeichnung" },
@@ -128,45 +113,48 @@ const SCHEMA = [
   ]}
 ];
 const DB_KEY = { [T.projekte]: "projekte", [T.lvs]: "lvs", [T.titel]: "titel", [T.pos]: "pos",
-  [T.vars]: "vars", [T.firmen]: "firmen", [T.angebote]: "angebote", [T.preise]: "preise", [T.log]: "log",
+  [T.vars]: "vars", [T.firmen]: "firmen", [T.angebote]: "angebote", [T.preise]: "preise",
   [T.rech]: "rech", [T.rmengen]: "rmengen" };
 
-const DEFAULT_SETTINGS = { buero: "", anschrift: "", kontakt: "", mwst: 19, step: 10, logo: "", ansicht: "preise" };
+// Titel der Ausdrucke: in den Einstellungen frei wählbar, leer = Vorgabe
+const DRUCKTITEL = [
+  ["kostenanschlag", "LV mit Preisen", "Kostenanschlag"],
+  ["ausschreibung", "LV für Bieter", "Leistungsverzeichnis"],
+  ["kurz", "Kurz-LV", "Kurz-LV"],
+  ["preisspiegel", "Preisspiegel", "Preisspiegel"],
+  ["vergabe", "Vergabevorschlag", "Vergabevorschlag"]
+];
+const DEFAULT_SETTINGS = { buero: "", anschrift: "", kontakt: "", mwst: 19, step: 10, logo: "", ansicht: "preise", titel: {} };
+const docTitle = key => String(settings.titel?.[key] || "").trim() || DRUCKTITEL.find(d => d[0] === key)[2];
 
 const ACT = {};       // Klick-Aktionen: <button data-act="name">
-const SCREENS = {};   // Darstellung je Bildschirm (log, start, schreiben, ausschreiben, vergeben, abrechnen …)
+const SCREENS = {};   // Darstellung je Bildschirm (start, schreiben, ausschreiben, vergeben, abrechnen …)
 
 // ------------------------------------------------------
 // ZUSTAND
 // ------------------------------------------------------
-const db = { projekte: [], lvs: [], titel: [], pos: [], vars: [], firmen: [], angebote: [], preise: [], log: [], rech: [], rmengen: [] };
+const db = { projekte: [], lvs: [], titel: [], pos: [], vars: [], firmen: [], angebote: [], preise: [], rech: [], rmengen: [] };
 let schema = { missingTables: [], missingCols: [] };
 let settings = { ...DEFAULT_SETTINGS };
 const ui = {
-  screen: localStorage.getItem("lv1.screen") || "log",     // log (01 Logbuch) | start (02 AVA: Ausschreibung, Vergabe, Abrechnung) | lv (im LV)
-  step: Number(localStorage.getItem("lv1.step")) || 1,      // 1 Schreiben · 2 Ausschreiben · 3 Vergeben · 4 Abrechnen
-  lvId: Number(localStorage.getItem("lv1.lv")) || null,
-  projId: Number(localStorage.getItem("lv1.proj")) || null,   // gewähltes Projekt
-  recent: (localStorage.getItem("lv1.recent") || "").split(",").map(Number).filter(Boolean),  // zuletzt benutzte Projekte
+  screen: localStorage.getItem("ava2.screen") === "lv" ? "lv" : "start",   // start (Liste der LVs) | lv (im LV)
+  step: Number(localStorage.getItem("ava2.step")) || 1,      // 1 Schreiben · 2 Ausschreiben · 3 Vergeben · 4 Abrechnen
+  lvId: Number(localStorage.getItem("ava2.lv")) || null,
+  projId: Number(localStorage.getItem("ava2.proj")) || null,   // gewähltes Projekt
+  recent: (localStorage.getItem("ava2.recent") || "").split(",").map(Number).filter(Boolean),  // zuletzt benutzte Projekte
   posId: null, titleId: null,
-  filter: "alles",   // Logbuch: alles | Aufgabe | Zeit | Notiz
-  ask: null,         // Logbuch: Aufgabe, die gerade abgehakt wird (Abfrage der Zeit)
   pcol: false,       // Projektspalte neben der Seitenleiste offen
   psw: false,        // Projektspalte: Umschalter oben offen
   pcOpen: {},        // Projektspalte: aufgeklappte Gruppe „Abgeschlossen“ im Umschalter
   pcFilt: "laufend", // Projektspalte: Filter der Liste unten
-  pcDrw: false,      // Projektspalte: Liste unten ausgefahren
-  scope: localStorage.getItem("lv1.scope") || "alle",   // Logbuch „Offen“: alle Projekte oder nur das gewählte
-  target: null       // Logbuch: Projekt für den nächsten Eintrag (null = gewähltes Projekt)
+  pcDrw: false       // Projektspalte: Liste unten ausgefahren
 };
-if (ui.screen === "projekt") { ui.screen = "log"; ui.pcol = true; }   // früheres Register 03
 function saveUi() {
-  localStorage.setItem("lv1.screen", ui.screen);
-  localStorage.setItem("lv1.step", ui.step);
-  localStorage.setItem("lv1.lv", ui.lvId || "");
-  localStorage.setItem("lv1.proj", ui.projId || "");
-  localStorage.setItem("lv1.recent", ui.recent.join(","));
-  localStorage.setItem("lv1.scope", ui.scope);
+  localStorage.setItem("ava2.screen", ui.screen);
+  localStorage.setItem("ava2.step", ui.step);
+  localStorage.setItem("ava2.lv", ui.lvId || "");
+  localStorage.setItem("ava2.proj", ui.projId || "");
+  localStorage.setItem("ava2.recent", ui.recent.join(","));
 }
 
 // ------------------------------------------------------
@@ -424,6 +412,6 @@ function downloadBlob(blob, name) {
 }
 const fileSafe = s => String(s).normalize("NFKD").replace(/[̀-ͯ]/g, "").replace(/[^\w.-]+/g, "_").replace(/_+/g, "_");
 
-// Fußleisten-Felder (wie im Logbuch): Beschriftung oben, Wert darunter
+// Fußleisten-Felder: Beschriftung oben, Wert darunter
 const fcell = (lab, val, cls = "") => `<div class="eq ${cls}"><div class="lab">${lab}</div><div class="v">${val}</div></div>`;
 const ftext = (html, cls = "") => `<div class="tx ${cls}">${html}</div>`;
